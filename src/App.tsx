@@ -19,7 +19,13 @@ import type {
   TemplateSource,
 } from "./domain/types";
 import { PosterError } from "./domain/types";
-import { moveTextBox, normalizeTextBox, resizeTextBox } from "./domain/geometry";
+import {
+  fitTemplateToBackground,
+  moveTextBox,
+  normalizeTextBox,
+  resizeTextBox,
+} from "./domain/geometry";
+import { alignBundleToBackground } from "./application/background-fit";
 import { createRepository, createPosterAsset } from "./data";
 import { scopeValues } from "./domain/field-binding";
 import {
@@ -770,6 +776,8 @@ export default function App() {
           }));
         if (draft.warning) setNotice({ kind: "warning", text: draft.warning });
       }
+      // 底图可能来自模板行附件，画布若沿用示例版式尺寸，比例不一致会裁掉两侧。
+      initial = await alignBundleToBackground(initial);
       const targets = workspace.fields.filter((field) => field.kind === "attachment");
       // 旧配置里的目标缺失或失效时，由用户重新绑定，避免改写其他附件列。
       const output = settings
@@ -1261,29 +1269,9 @@ export default function App() {
         if (width * height > MAX_IMAGE_PIXELS || width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE)
           throw new Error("底图尺寸过大");
         checkpoint();
-        const sx = width / template.width,
-          sy = height / template.height;
         setTemplate((current) =>
           current
-            ? {
-                ...current,
-                width,
-                height,
-                backgroundId: asset.id,
-                // 换底图时文字框跟着画布等比缩放，量化规则与手工编辑保持一致。
-                boxes: current.boxes.map((box) => {
-                  const scaled = normalizeTextBox({
-                    ...box,
-                    x: box.x * sx,
-                    y: box.y * sy,
-                    width: box.width * sx,
-                    height: box.height * sy,
-                    fontSize: Math.max(8, box.fontSize * sx),
-                    minFontSize: Math.max(8, box.minFontSize * sx),
-                  });
-                  return moveTextBox(scaled, 0, 0, { width, height });
-                }),
-              }
+            ? { ...fitTemplateToBackground(current, { width, height }), backgroundId: asset.id }
             : current,
         );
         setAssets((current) => [...current.filter((item) => item.id !== asset.id), asset]);

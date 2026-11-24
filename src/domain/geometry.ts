@@ -86,3 +86,34 @@ export function normalizeTextBox(box: TextBox): TextBox {
     maxLines: Math.max(1, Math.round(box.maxLines)),
   };
 }
+
+/**
+ * 画布尺寸跟着底图走：底图换成不同尺寸时，文字框按各轴比例映射，相对底图的位置不变。
+ * 画布比例与底图比例不一致时渲染会裁掉两侧，生成图就会比原图窄。
+ */
+export function fitTemplateToBackground(
+  template: PosterTemplate,
+  size: CanvasSize,
+): PosterTemplate {
+  positive(size.width, size.height);
+  if (template.width === size.width && template.height === size.height) return template;
+  const sx = size.width / template.width;
+  const sy = size.height / template.height;
+  return {
+    ...template,
+    width: size.width,
+    height: size.height,
+    boxes: template.boxes.map((box) => {
+      const scaled = normalizeTextBox({
+        ...box,
+        x: box.x * sx,
+        y: box.y * sy,
+        width: box.width * sx,
+        height: box.height * sy,
+        fontSize: Math.max(8, box.fontSize * sx),
+        minFontSize: Math.max(8, box.minFontSize * sx),
+      });
+      return moveTextBox(scaled, 0, 0, size);
+    }),
+  };
+}
