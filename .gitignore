@@ -9,6 +9,8 @@ artifacts/*
 !artifacts/loading-audit.json
 output/
 .zcode/
+# ZCode Sites 部署暂存目录与站点链接信息
+.zcode-site/
 # 抓包文件体积大且含会话数据，不入库
 *.har
 # 市场宣传素材与说明图：本地留档，不进主仓历史
